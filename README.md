@@ -29,7 +29,7 @@ For each objective, the network descriptors are either held constant or varied, 
 
 | Objective | Purpose                                                                                                                                | Descriptor fixed | Descriptor varied                                       |
 |---|----------------------------------------------------------------------------------------------------------------------------------------|---|---------------------------------------------------------|
-| **THV**: Thermo-Hydraulic Validation | Validate the solver behaviour: algorithm convergence and accuracy of the hydraulic and thermal results                                 | Generation (3GDH), scale (small) | Topology (radial → ring → meshed)                       |
+| **THC**: Thermo-Hydraulic Characterisation | Characterise the solver behaviour: algorithm convergence and resulting hydraulic and thermal states                                 | Generation (3GDH), scale (small) | Topology (radial → ring → meshed)                       |
 | **TA**: Technology Assessment | observe the behavior of the network against the characteristic  and operating mode of each district heating generation | Topology (meshed), scale (medium) | Generation (3GDH → 4GDH → 5GDHC)                        |
 | **CS**: Computational Scalability | Quantify how solver performance scales with problem dimension                                                                          | Generation (3GDH) | Topology (small-scale series) and scale (meshed series) |
 
@@ -49,7 +49,7 @@ Each archetype is identified by a code of the form ```{Generation}_{Topology}_{S
 
 Two methods are used, each suited to different requirements, following the hybrid approach of power-system benchmarks.
 
-**Methodology I: purpose-driven design** (`networks/methodology_I.py`). Similarity to IEEE test feeders, the structure of the network is prescribed, which gives topological control and analytic tractability. Node coordinates are prescribed, pipe lengths are the Euclidean distances between nodes, and the layout is fully deterministic. The topologies are obtained by nesting on a common radial base (radial → ring → meshed). Used for the THV archetypes.
+**Methodology I: purpose-driven design** (`networks/methodology_I.py`). Similarity to IEEE test feeders, the structure of the network is prescribed, which gives topological control and analytic tractability. Node coordinates are prescribed, pipe lengths are the Euclidean distances between nodes, and the layout is fully deterministic. The topologies are obtained by nesting on a common radial base (radial → ring → meshed). Used for the THC archetypes.
 
 **Methodology II: algorithmic generation** (`networks/methodology_II.py`). Analogously to ACTIVSg and SimBench, the structure is derived from a synthetic urban street graph, which gives physical plausibility and structural diversity. A network is generated in three steps: (1) a synthetic urban district (blocks, centreline streets, substations), (2) its street graph, (3) the DHN layout routed along the streets as a constrained Steiner tree grown from the heat source(s).
 
@@ -64,7 +64,7 @@ All archetypes are released with a common reference scenario, which fixes the op
 | 5GDHC | 20 °C | 5 K | 6 bar | 1 centralised source + 10 distributed prosumers (10 % of the buildings) |
 
 - **Demand:** one synthetic winter week at 10-minute resolution (1008 time steps). Normalised daily profile with a morning peak of 1.00 at 07:00 (linear rise from 06:00, decay to 0.35 by 08:00, steady level until 22:00, zero overnight), repeated on all seven days. All substations share a peak load of 175 kW. The profile follows the structure of measured substation profiles of the Turin DHN.
-- **Pipes:** sized from EN 253 / EN 10220 catalogues. 3G and 4G use pre-insulated steel / PUR / HDPE pipes; 5G uses non-insulated PE100 pipes. THV networks are sized with a 5 % heat-loss allowance and a velocity limit of 1.5 m/s; Methodology II networks are sized on the N-1 design flow.
+- **Pipes:** sized from EN 253 / EN 10220 catalogues. 3G and 4G use pre-insulated steel / PUR / HDPE pipes; 5G uses non-insulated PE100 pipes. THC networks are sized with a 5 % heat-loss allowance and a velocity limit of 1.5 m/s; Methodology II networks are sized on the N-1 design flow.
 - **Soil and water:** soil properties follow EN 13941 (λ = 1.5 W/m·K, T = 10 °C, burial depth 0.8 m). Water properties are evaluated at each generation's operating temperature.
 
 ---
@@ -75,9 +75,9 @@ The benchmark consists of seven archetypes. The tables report, for each of them,
 
 | Archetype ID | Generation method | Benchmark objectives | Generation | Topology | Scale |
 |---|---|---|---|---|---|
-| `3G_R_S` | Methodology I | THV · CS | 3GDH | Radial | Small |
-| `3G_L_S` | Methodology I | THV · CS | 3GDH | Ring | Small |
-| `3G_M_S` | Methodology I | THV · CS | 3GDH | Meshed | Small |
+| `3G_R_S` | Methodology I | THC · CS | 3GDH | Radial | Small |
+| `3G_L_S` | Methodology I | THC · CS | 3GDH | Ring | Small |
+| `3G_M_S` | Methodology I | THC · CS | 3GDH | Meshed | Small |
 | `3G_M_M` | Methodology II | TA · CS | 3GDH | Meshed | Medium |
 | `4G_M_M` | Methodology II | TA | 4GDH | Meshed | Medium |
 | `5G_M_M` | Methodology II | TA | 5GDHC | Meshed | Medium |
@@ -97,7 +97,7 @@ Main characteristics of each archetype:
 | `5G_M_M` | 90 + 10 prosumers | 221 | 224 | 4     | 0.009 | 8.61 | 1 centralised + 10 prosumers |
 | `3G_M_L` | 400 | 931 | 944 | 14    | 0.008 | 62.68 | 1 centralised |
 
-**THV archetypes** share a common geometry: a 500 × 500 m footprint, the heat source at the north-west corner and 10 substations, each connected through a 20 m service pipe. The three networks differ only in the topological template: `3G_R_S` is the radial base (two feeders along the perimeter, with an analytical reference solution); `3G_L_S` closes the two feeders into a ring; `3G_M_S` adds three straight chords to the ring and is a diagnostic stress test rather than a representative topology.
+**THC archetypes** share a common geometry: a 500 × 500 m footprint, the heat source at the north-west corner and 10 substations, each connected through a 20 m service pipe. The three networks differ only in the topological template: `3G_R_S` is the radial base (two feeders along the perimeter, with an analytical reference solution); `3G_L_S` closes the two feeders into a ring; `3G_M_S` adds three straight chords to the ring and is a diagnostic stress test rather than a representative topology.
 
 **TA archetypes** share the same synthetic district (1200 × 800 m, 5 × 7 blocks, 100 substations, street width 15 m, block-size variation 0.25, substation displacement 7 m, β = 1.00, seed 42). They differ in the operating conditions and in the configuration of the heat sources, which slightly changes the routing graph produced by the Steiner algorithm.
 

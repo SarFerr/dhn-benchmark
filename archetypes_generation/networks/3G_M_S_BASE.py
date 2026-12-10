@@ -6,7 +6,7 @@
 #   Builds the 3G_M_S network, the meshed network (ring plus three straight chords, L = 6), with Methodology I
 #   (purpose-driven design, methodology_I.py): the layout of a 500 m x 500 m district with 10
 #   substations is prescribed, the pipes are sized on design loads and the simulation-ready
-#   files are exported. The three THV archetypes (3G_R_S, 3G_L_S, 3G_M_S) share the same radial
+#   files are exported. The three THC archetypes (3G_R_S, 3G_L_S, 3G_M_S) share the same radial
 #   base and differ only in the topological template. The result is fully deterministic.
 #
 # Procedure (Methodology I, build_from_coordinates)
@@ -64,7 +64,7 @@ GEN      = "3G"
 # nesting rule of Methodology I; pipe length = euclidean distance between the end nodes.
 # Call: build_from_coordinates(EDGE_LIST, POSITIONS, topology=..., [ring_closure, chords])
 # returns NET (nodes, edges, lengths, added pipes) and checks the expected number of loops.
-# Common radial base of the three THV archetypes (3G_R_S, 3G_L_S, 3G_M_S): two feeders along
+# Common radial base of the three THC archetypes (3G_R_S, 3G_L_S, 3G_M_S): two feeders along
 # the perimeter of a 500 m x 500 m square, source at the north-west corner.
 # Coordinates in metres, origin at the source, x to the east, y to the SOUTH.
 # Pipe length = euclidean distance between the end nodes.

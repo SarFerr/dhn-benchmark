@@ -20,7 +20,7 @@
 #
 # Two ways of building a network:
 #   build_from_coordinates(...)  the user prescribes the coordinates of every node; pipe
-#                                lengths are the euclidean distances (used for the THV archetypes)
+#                                lengths are the euclidean distances (used for the THC archetypes)
 #   build_network(...)           lengths sampled from U[l_min, l_max] and directions (Rule 2 above)
 #
 # Main functions
