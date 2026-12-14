@@ -4,55 +4,43 @@
 #
 # Description
 #   Builds the 5G_M_M network with Methodology II (algorithmic generation, methodology_II.py)
-#   on the same synthetic district as 3G_M_M (same seed, footprint and beta), with one
-#   centralised backup source and 10 prosumers that inject heat into the loop. It defines the
-#   prosumer production profile, sizes the pipes with the N-1 criterion on the net flow and
-#   exports the simulation-ready files. The same inputs and the same seed give the same network.
+#   on the same synthetic district as 3G_M_M (same seed, footprint and beta), as fitfh-generation prototype:
+#   heating-only network in which the distributed generation is the primary heat source and
+#   the central plant an auxiliary one. The script selects the prosumers, defines their
+#   production profile, sizes the pipes with the N-1 criterion on the network-side net flows and
+#   exports the simulation-ready files. The same inputs give the same network.
 #
 # Procedure (Methodology II)
 #   Steps 1-2  District synthesis and building allocation   DistrictGenerator, StreetGraphBuilder
-#   Prosumers  Selection of the 10 prosumer buildings        deterministic, one per zone of the footprint
-#   Step 3     Network topology, constrained Steiner tree   ThermalNetworkBuilder (beta = 1.00)
+#   Step 3     Network topology, constrained Steiner tree   ThermalNetworkBuilder (beta = 1.00, 2 sources)
 #   Step 4     Pipe sizing on the N-1 design flow           n1_design_flows, select_dn
-#   Export     nodes.csv, pipes.csv, prosumer_production_profile.csv, pipe_design_flows.csv,
-#              topology.png, incidence_matrix.csv
+#   Export     nodes.csv, pipes.csv, src1_mdot_profile.csv, topology.png, incidence_matrix.csv
 #
-# Operating conditions (5GDH):
+# Modelling assumptions
+#   - Every substation has the same building-side load as the 3G and 4G archetypes (175 kW peak)
+#     and a heat pump with a fixed COP (HP_COP = 4.0): the loop supplies only the evaporator heat,
+#     Q_net = Q_building * (1 - 1/COP), i.e. 131.25 kW at peak.
+#   - 20 prosumers (20 % of the substations) cover their own building demand with a local heat
+#     production first (technology not specified, e.g. waste heat or a storage-backed heat pump);
+#     the residual building demand is covered by their heat pump, which draws (1 - 1/COP) of it
+#     from the loop, and the surplus of the production is injected into the loop.
+#   - The production profile is a heating-day plateau (06:00-22:00, smooth ramps), identical for
+#     all prosumers and repeated over the 7 days. Its rating makes the prosumers' surplus cover
+#     BASE_SHARE = 95 % of the consumers' network-side base load.
+#   - The central plant is the slack of the simulation and acts as an auxiliary source: it covers
+#     the morning peak and the small residuals, and never has to absorb a prosumer surplus.
+#
+# Operating conditions (5GDHC)
 #   Control        : VF-CT (variable flow, constant temperature) + prosumership
+#   T_supply       : 20 °C | delta_T : 5 K at substations | p_ref : 6 bar
+#   Sources        : 1 central plant (auxiliary) + 20 prosumers (primary, distributed)
+#   Q_peak_sub     : 175 kW/substation building side, 131.25 kW network side (COP 4)
 #
-#   PRIMARY sources — DECENTRALISED, injecting heat into the ambient loop
-#     N_PROSUMER_SRC = 10 substations (10 % of the total), ALL injecting heat.
-#     ONE generation profile, built ad hoc for the benchmark (no claim of
-#     physical realism), the same for every prosumer and repeated identically
-#     over the 7 days like the demand profile. It is a base-load profile: a
-#     heating-day plateau. Each prosumer first covers its OWN load
-#     (self-consumption) and injects the SURPLUS into the loop; the rating is
-#     chosen so that the surplus of the 10 prosumers covers BASE_SHARE (70 %)
-#     of the base load of the pure consumers (F_STEADY of the peak).
-#     The source technology is deliberately not specified (waste heat,
-#     storage-backed heat pump, ...).
-#   SECONDARY source — ONE CENTRALISED plant at the 3G_M_M position.
-#    It acts as slack in the simulation: it covers the morning peak and the
-#    share of the base load not covered by the prosumers (1 - BASE_SHARE).
-#    It never has to absorb a prosumer surplus (BASE_SHARE < 1).
+# Outputs (archetypes_generation/archetypes/5G_M_M_BASE/)
+#   nodes.csv, pipes.csv, prosumer_production_profile.csv, prosumer_profile_preview.png,
+#   pipe_design_flows.csv, topology.png, incidence_matrix.csv
 #
-#   T_supply       : 20°C (temperature set-point)
-#   delta_T        : 5 K at substations
-#   p_ref          : 6 bar
-#   N_sources      : 1 backup (central)
-#   N_prosumer_src : 10 (10% of substations, spatially distributed)
-#   Q_peak_sub : 175 kW/substation (uniform, base scenario)
-#
-# Outputs (archetypes_generation/archetypes/5G_M_M_BASE/):
-#   nodes.csv                       - node table with boundary conditions
-#   pipes.csv                       - pipe table with all modelling parameters
-#   prosumer_production_profile.csv - weekly heat injection profile of each prosumer
-#   prosumer_profile_preview.png    - plot of the typical day of the profile
-#   pipe_design_flows.csv           - N-1 design flow, velocity and DN of every pipe
-#   topology.png                    - network topology plot
-#   incidence_matrix.csv            - node-pipe incidence matrix
-#
-# Usage:
+# Usage
 #   python archetypes_generation/networks/5G_M_M_BASE.py
 
 import os
@@ -118,14 +106,19 @@ PERTURBATION = 7
 # Network
 BETA = 1.00
 
-# --- Decentralised sources (primary): 10 prosumers, all injecting --------------
-N_PROSUMER_SRC = 10  # 10 % of the substations
-BASE_SHARE = 0.70  # share of the consumers' base load covered by the prosumers' SURPLUS
+# --- Decentralised sources (primary): 20 prosumers, all injecting --------------
+N_PROSUMER_SRC = 20  # 20 % of the substations
+BASE_SHARE = 0.95  # share of the consumers' network-side base load covered by the prosumers' SURPLUS
+                   # (< 1: the central plant never has to absorb a prosumer surplus)
 BASE_ON_H = 6.0  # start of the heating day [h]
 BASE_OFF_H = 22.0  # end of the heating day  [h]
 BASE_RAMP_H = 0.75  # smooth ramp up / down [h]
 
 # --- Central source / pipe design -----------------------------------------
+# --- Distributed heat pumps at the substations ------------------------------
+HP_COP = 4.0                 # coefficient of performance of the substation heat pumps [-]
+F_NET  = 1.0 - 1.0 / HP_COP  # share of the building demand withdrawn from the loop [-]
+
 CENTRAL_MARGIN = 0.10  # capacity margin on the weekly peak residual load (informative)
 SIZING_CASE = "daily_envelope"  # "daily_envelope" | "central_only"
 
@@ -142,7 +135,7 @@ HLF = 1.02  # heat loss factor on the loop demand
 assert SIZING_CASE in ("daily_envelope", "central_only")
 
 print("=" * 60)
-print("5G_M_M_BASE — 5GDHC | Meshed | Medium | Heating BASE")
+print("5G_M_M_BASE — 5GDHC | Meshed | Medium | Heating BASE | HP COP", HP_COP)
 print("=" * 60)
 
 # ---------------------------------------------------------------------------
@@ -312,10 +305,10 @@ print(f"\nNodes: {len(node_rows)} (1 central source + {n_pro} prosumers + "
 # exactly like the demand profile. No stochastic component.
 #   f(t) = heating-day plateau BASE_ON_H-BASE_OFF_H with smooth ramps, in [0, 1]
 #   Q(t) = f(t) * Q_PROSUMER_HEAT_W
-# Q_PROSUMER_HEAT_W = own base load + surplus, where the surplus of the
-# N_PROSUMER_SRC prosumers covers BASE_SHARE of the base load of the pure
-# consumers (F_STEADY of their coincident peak). The central plant covers the
-# rest of the base load and the morning peak.
+# Q_PROSUMER_HEAT_W = own building base load + surplus, where the surplus of the
+# N_PROSUMER_SRC prosumers covers BASE_SHARE of the network-side base load of the pure
+# consumers (F_STEADY of their coincident peak, after the heat pumps). The central plant
+# covers the rest of the base load and the morning peak.
 # ---------------------------------------------------------------------------
 labels = timestep_labels()
 dt_h = DT_MIN / 60.0
@@ -333,12 +326,12 @@ def smooth_step(x):
     return 0.5 * (1.0 - math.cos(math.pi * x))
 
 
-D_PEAK_W = N_SUB * Q_PEAK_W * HLF  # coincident peak loop demand [W]
+D_PEAK_W = N_SUB * Q_PEAK_W * F_NET * HLF  # coincident peak loop demand, network side [W]
 D_STEADY_W = D_PEAK_W * F_STEADY
 
 N_CONSUMERS    = N_SUB - N_PROSUMER_SRC
-Q_OWN_BASE_W   = Q_PEAK_W * F_STEADY                           # prosumer own load at base load
-D_STEADY_NET_W = N_CONSUMERS * Q_PEAK_W * F_STEADY * HLF       # base load of the pure consumers
+Q_OWN_BASE_W   = Q_PEAK_W * F_STEADY                           # prosumer own building load at base load
+D_STEADY_NET_W = N_CONSUMERS * Q_PEAK_W * F_NET * F_STEADY * HLF   # network-side base load of the pure consumers
 SURPLUS_BASE_W = BASE_SHARE * D_STEADY_NET_W / N_PROSUMER_SRC  # surplus injected per prosumer
 
 # rated heat per prosumer, rounded DOWN to 1 kW (the surplus never exceeds the target share)
@@ -385,15 +378,15 @@ with open(os.path.join(OUT_DIR, PROSUMER_PROFILE_FILE), "w", newline="") as f:
 print(f"  {PROSUMER_PROFILE_FILE} → {N_WEEK} rows, {N_DAYS} identical days x {N_DAY} steps/day")
 
 # ---- sanity budget (printed only: the balance is done in the network simulation) ---
-# Each prosumer self-consumes first; the loop sees the consumers' demand, the
-# residual demand of the prosumers and the prosumers' surplus injection.
+# Each prosumer self-consumes first; the loop sees the evaporator heat of the consumers' heat
+# pumps, the evaporator heat of the prosumers' residual demand and the prosumers' surplus injection.
 E_D = E_P = E_C = E_S = 0.0
 P_C_MAX = 0.0
 P_C_MIN = float("inf")
 for t in range(N_WEEK):
-    own  = WEEKLY_SHAPE[t] * Q_PEAK_W * HLF
+    own  = WEEKLY_SHAPE[t] * Q_PEAK_W                                  # building demand of one building
     prod = PROSUMER_WEEKLY_Q[t]
-    D    = N_CONSUMERS * own + N_PROSUMER_SRC * max(own - prod, 0.0)   # loop demand
+    D    = (N_CONSUMERS * own + N_PROSUMER_SRC * max(own - prod, 0.0)) * F_NET * HLF   # loop demand
     g    = N_PROSUMER_SRC * max(prod - own, 0.0)                       # surplus injected
     up   = min(D, g)
     c    = D - up                                                      # central plant
@@ -418,11 +411,11 @@ assert E_S == 0.0, "prosumer surplus exceeds the loop demand: the central plant 
 hh = [t / STEPS_H for t in range(N_DAY)]
 dem = [WEEKLY_SHAPE[t] * D_PEAK_W / 1e6 for t in range(N_DAY)]
 fig, axs = plt.subplots(2, 1, figsize=(10, 6.4), sharex=True)
-axs[0].plot(hh, [v / 1e3 for v in PROSUMER_WEEKLY_Q[:N_DAY]], color="tab:green", lw=1.8)
+axs[0].plot(hh, [v / 1e3 for v in PROSUMER_WEEKLY_Q[:N_DAY]], color="#257de0", lw=2.0)
 axs[0].set_ylabel("heat injected per prosumer [kW]")
-axs[0].set_title("Prosumer production profile — typical day (identical for the 7 days)")
-axs[1].plot(hh, dem, color="grey", ls="--", lw=1.5, label="loop demand (all substations)")
-axs[1].plot(hh, [N_PROSUMER_SRC * v / 1e6 for v in PROSUMER_WEEKLY_Q[:N_DAY]], color="tab:green", lw=1.8,
+axs[0].set_title("Prosumer production profile — typical day")
+axs[1].plot(hh, dem, color="black", ls="--", lw=1.5, label="network demand")
+axs[1].plot(hh, [N_PROSUMER_SRC * v / 1e6 for v in PROSUMER_WEEKLY_Q[:N_DAY]], color="#257de0", lw=2.0,
             label=f"{N_PROSUMER_SRC} prosumers")
 axs[1].set_ylabel("[MW]");
 axs[1].set_xlabel("hour of the day");
@@ -432,7 +425,7 @@ axs[1].set_xticks(range(0, 25, 2))
 for a in axs:
     a.grid(alpha=0.3)
 fig.tight_layout()
-fig.savefig(os.path.join(OUT_DIR, "prosumer_profile_preview.png"), dpi=150)
+fig.savefig(os.path.join(OUT_DIR, "prosumer_profile_preview.png"), dpi=300)
 plt.close(fig)
 
 # ---------------------------------------------------------------------------
@@ -441,6 +434,8 @@ plt.close(fig)
 # net flow (demand minus prosumer injection) into account.
 # Call: n1_design_flows(dhn, sources, DEMAND, INJECTION) gives (from, to, Q, length, in_loop) per pipe;
 # select_dn picks the smallest DN with v <= v_max (Table 1); pipe_record builds the pipe row.
+# Network-side loads: consumers withdraw (1 - 1/COP) of their building demand; prosumers withdraw
+# (1 - 1/COP) of their residual building demand and inject the surplus of their production.
 # Flow in the pipe feeding node v (central source = slack), at timestep t:
 #       Q_t(v) = max( | sum over the subtree of v of (demand - injection) | ,
 #                     demand(v), injection(v) )
@@ -451,12 +446,16 @@ sub_nodes = set(tnb.building_nodes)
 use_injection = SIZING_CASE != "central_only"
 
 SHAPE_DAY = np.array([WEEKLY_SHAPE[t] for t in range(N_DAY)], dtype=float)
-DEMAND    = {n: SHAPE_DAY * Q_PEAK_W * HLF for n in sub_nodes}
-INJECTION = ({n: np.array(PROSUMER_WEEKLY_Q[:N_DAY], dtype=float)
+OWN_DAY   = SHAPE_DAY * Q_PEAK_W                                   # building demand of one building [W]
+PROD_DAY  = np.array(PROSUMER_WEEKLY_Q[:N_DAY], dtype=float)
+DEMAND    = {n: (np.maximum(OWN_DAY - PROD_DAY, 0.0)
+                 if (use_injection and bid_of[n] in prosumer_src_set) else OWN_DAY) * F_NET * HLF
+             for n in sub_nodes}
+INJECTION = ({n: np.maximum(PROD_DAY - OWN_DAY, 0.0)
               for n in sub_nodes if bid_of[n] in prosumer_src_set}
              if use_injection else None)
 
-N1_ROWS = n1_design_flows(dhn, tnb.generator_nodes, DEMAND, INJECTION, q_min=Q_PEAK_W * HLF)
+N1_ROWS = n1_design_flows(dhn, tnb.generator_nodes, DEMAND, INJECTION, q_min=Q_PEAK_W * F_NET * HLF)
 
 N_dhn = dhn.number_of_nodes()
 E_dhn = dhn.number_of_edges()
@@ -481,7 +480,8 @@ dns = sorted({r[4] for r in DESIGN_ROWS})
 print(f"\nPipes: {len(PIPE_SIZING)} sized  |  DN {dns[0]}-{dns[-1]}  |  "
       f"max velocity {max(r[3] for r in DESIGN_ROWS):.2f} m/s (limit {V_MAX})")
 print(f"  L_tot  = {L_tot / 1000:.2f} km")
-print(f"  Q_tot  = {N_SUB * Q_PEAK_W / 1e6:.2f} MW  (heating mode, BASE)")
+print(f"  Q_tot  = {N_SUB * Q_PEAK_W / 1e6:.2f} MW building side, "
+      f"{N_SUB * Q_PEAK_W * F_NET / 1e6:.2f} MW network side (HP COP {HP_COP})")
 
 # ---------------------------------------------------------------------------
 # SECTION 10 — CSV EXPORT
@@ -502,18 +502,19 @@ with open(os.path.join(OUT_DIR, "nodes.csv"), "w", newline="") as f:
         "delta_T_nom_K",
         "p_ref_bar",
         "prosumer",
+        "hp_COP",  # COP of the substation heat pump [-]
     ])
     for nid, ntype, x, y, bid in node_rows:
         if ntype == "source":
             # central source — balancing (slack) in the simulation
-            w.writerow([nid, ntype, x, y, "", "", T_SUPPLY, "", P_REF_BAR, "False"])
+            w.writerow([nid, ntype, x, y, "", "", T_SUPPLY, "", P_REF_BAR, "False", ""])
         elif ntype == "prosumer":
             w.writerow([nid, ntype, x, y, "demand_profile.csv", PROSUMER_PROFILE_FILE,
-                        T_SUPPLY, DELTA_T, "", "True"])
+                        T_SUPPLY, DELTA_T, "", "True", HP_COP])
         elif ntype == "substation":
-            w.writerow([nid, ntype, x, y, "demand_profile.csv", "", "", DELTA_T, "", "False"])
+            w.writerow([nid, ntype, x, y, "demand_profile.csv", "", "", DELTA_T, "", "False", HP_COP])
         else:
-            w.writerow([nid, ntype, x, y, "", "", "", "", "", ""])
+            w.writerow([nid, ntype, x, y, "", "", "", "", "", "", ""])
 print(f"  nodes.csv  → {len(node_rows)} rows")
 
 write_pipes_csv(os.path.join(OUT_DIR, "pipes.csv"), PIPE_SIZING)
@@ -534,16 +535,14 @@ tnb.plot(dhn=dhn, title="5G_M_M_BASE", show=False)
 
 ax = plt.gca()
 pos_rou = nx.get_node_attributes(tnb.rou, "pos")
-for n in tnb.building_nodes:
-    if bid_of[n] in prosumer_src_set:
-        x, y = pos_rou[n]
-        ax.add_patch(plt.Circle((x, y), radius=8, facecolor="#CCCCFF", edgecolor="blue",
-                                linewidth=2.0, zorder=6))
+# prosumers drawn as black squares, as in the network layouts of the results
+pro_xy = [pos_rou[n] for n in tnb.building_nodes if bid_of[n] in prosumer_src_set]
+ax.scatter([x for x, _ in pro_xy], [y for _, y in pro_xy], marker="s", s=60,
+           facecolor="black", edgecolor="black", linewidths=0.8, zorder=6)
 
 handles, labs = ax.get_legend_handles_labels()
-handles.append(mlines.Line2D([], [], color="none", marker="o", markersize=10,
-                             markerfacecolor="#CCCCFF", markeredgecolor="blue",
-                             markeredgewidth=2.0))
+handles.append(mlines.Line2D([], [], color="none", marker="s", markersize=8,
+                             markerfacecolor="black", markeredgecolor="black"))
 labs.append("Prosumers")
 ax.legend(handles, labs, loc="best", fontsize=8)
 

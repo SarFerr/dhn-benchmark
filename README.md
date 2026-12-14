@@ -61,9 +61,10 @@ All archetypes are released with a common reference scenario, which fixes the op
 |---|---|---|---|---|
 | 3GDH | 80 °C | 30 K | 10 bar | 1 centralised source (constant temperature, variable flow) |
 | 4GDH | 60 °C | 20 K | 8 bar | 2 centralised sources: main (constant temperature, variable flow) + secondary (constant temperature, imposed mass flow) |
-| 5GDHC | 20 °C | 5 K | 6 bar | 1 centralised source + 10 distributed prosumers (10 % of the buildings) |
+| 5GDHC | 20 °C | 5 K | 6 bar | 20 distributed prosumers (20 % of the buildings, primary) + 1 centralised source (auxiliary); heat pumps (COP 4) at all substations |
 
-- **Demand:** one synthetic winter week at 10-minute resolution (1008 time steps). Normalised daily profile with a morning peak of 1.00 at 07:00 (linear rise from 06:00, decay to 0.35 by 08:00, steady level until 22:00, zero overnight), repeated on all seven days. All substations share a peak load of 175 kW. The profile follows the structure of measured substation profiles of the Turin DHN.
+- **Demand:** one synthetic winter week at 10-minute resolution (1008 time steps). Normalised daily profile with a morning peak of 1.00 at 07:00 (linear rise from 06:00, decay to 0.35 by 08:00, steady level until 22:00, zero overnight), repeated on all seven days. All substations share a building-side peak load of 175 kW. The profile follows the structure of measured substation profiles of the Turin DHN.
+- **5GDHC substations:** every substation of `5G_M_M` has a heat pump with a fixed COP of 4, so the network supplies only the evaporator heat (131.25 kW at peak, i.e. 75 % of the building demand). The 20 prosumers cover their own building demand with a local heat production first and inject the surplus into the loop; their heating-day production plateau (06:00–22:00) covers 95 % of the consumers' network-side base load, while the central source covers the morning peak and small residuals.
 - **Pipes:** sized from EN 253 / EN 10220 catalogues. 3G and 4G use pre-insulated steel / PUR / HDPE pipes; 5G uses non-insulated PE100 pipes. THC networks are sized with a 5 % heat-loss allowance and a velocity limit of 1.5 m/s; Methodology II networks are sized on the N-1 design flow.
 - **Soil and water:** soil properties follow EN 13941 (λ = 1.5 W/m·K, T = 10 °C, burial depth 0.8 m). Water properties are evaluated at each generation's operating temperature.
 
@@ -94,12 +95,12 @@ Main characteristics of each archetype:
 | `3G_M_S` | 10 | 27 | 32 | 6     | 0.122 | 3.70 | 1 centralised     |
 | `3G_M_M` | 100 | 221 | 224 | 4     | 0.009 | 8.61 | 1 centralised     | 
 | `4G_M_M` | 100 | 223 | 224 | 2     | 0.005 | 8.52 | 2 centralised     |
-| `5G_M_M` | 90 + 10 prosumers | 221 | 224 | 4     | 0.009 | 8.61 | 1 centralised + 10 prosumers |
+| `5G_M_M` | 80 + 20 prosumers | 221 | 224 | 4     | 0.009 | 8.61 | 20 prosumers + 1 centralised (auxiliary) |
 | `3G_M_L` | 400 | 931 | 944 | 14    | 0.008 | 62.68 | 1 centralised |
 
 **THC archetypes** share a common geometry: a 500 × 500 m footprint, the heat source at the north-west corner and 10 substations, each connected through a 20 m service pipe. The three networks differ only in the topological template: `3G_R_S` is the radial base (two feeders along the perimeter, with an analytical reference solution); `3G_L_S` closes the two feeders into a ring; `3G_M_S` adds three straight chords to the ring and is a diagnostic stress test rather than a representative topology.
 
-**TA archetypes** share the same synthetic district (1200 × 800 m, 5 × 7 blocks, 100 substations, street width 15 m, block-size variation 0.25, substation displacement 7 m, β = 1.00, seed 42). They differ in the operating conditions and in the configuration of the heat sources, which slightly changes the routing graph produced by the Steiner algorithm.
+**TA archetypes** share the same synthetic district (1200 × 800 m, 5 × 7 blocks, 100 substations, street width 15 m, block-size variation 0.25, substation displacement 7 m, β = 1.00, seed 42). They differ in the operating conditions and in the configuration of the heat sources. The number and position of the sources may slightly change the routing graph produced by the Steiner algorithm.
 
 **`3G_M_L`** is built on a larger district (4000 × 3000 m, 12 × 16 blocks, 400 substations, substation displacement 8 m); the other parameters are those of the TA set.
 
@@ -168,13 +169,14 @@ One row per node. The boundary-condition columns are filled only for the node ty
 | `node_id` | Identification | node identifier; referenced by `from_node` and `to_node` in `pipes.csv` |
 | `node_type` | Identification | `source`, `junction`, `substation` or `prosumer` |
 | `x_m`, `y_m` | Location | node coordinates [m] |
-| `Q_peak_W` / `Q_peak_heat_W` | Demand | substation heat demand: references the time series `data/demand_profile.csv` |
+| `Q_peak_W` / `Q_peak_heat_W` | Demand | substation heat demand (building side): references the time series `data/demand_profile.csv` |
 | `delta_T_nom_K` | Demand | nominal supply–return temperature difference [K]  |
 | `T_supply_set_degC` | Supply | supply temperature set-point [°C]  |
 | `p_pump_set_bar` / `p_ref_bar` | Supply | reference (pump) pressure of the source [bar], relative |
 | `m_flow_set_kg_s` | Supply | imposed mass flow of the secondary source `src1`: references `src1_mdot_profile.csv` |
-| `Q_prosumer_W` | Prosumer | heat injected by the prosumer: references `prosumer_production_profile.csv` |
+| `Q_prosumer_W` | Prosumer | local heat production of the prosumer (own demand first, surplus injected): references `prosumer_production_profile.csv` |
 | `prosumer` | Prosumer | prosumer flag  |
+| `hp_COP` | Demand | COP of the substation heat pump (`5G_M_M` only); the network supplies (1 − 1/COP) of the building demand |
 
 Each node is a **single physical point**. Simulators that model supply and return lines separately (as pydhn) duplicate every node into `<id>_s` and `<id>_r`. In `4G_M_M` the two sources are `src0` (main, pressure reference) and `src1` (secondary).
 
@@ -221,7 +223,7 @@ Rows are nodes, columns are pipes. An entry is `-1` where the pipe leaves the no
 | File | Archetype | Content                                  |
 |---|---|------------------------------------------|
 | `src1_mdot_profile.csv` | `4G_M_M` | mass-flow schedule of the secondary source |
-| `prosumer_production_profile.csv` | `5G_M_M` | heat-injection profile of the prosumers |
+| `prosumer_production_profile.csv` | `5G_M_M` | local heat production profile of the prosumers |
 | `pipe_design_flows.csv` | `5G_M_M` | design flow, velocity and selected DN of each pipe (sizing record) |
 
 ### Time series
