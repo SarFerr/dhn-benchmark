@@ -291,7 +291,7 @@ If you use these data, please cite the dataset and the paper.
 
 **Paper** (full reference available upon publication):
 
-> *Synthetic Benchmark Networks for District Heating Systems: A Systematic Review and Standardisation Framework* (in preparation).
+> *Synthetic Benchmark Networks for District Heating Systems: A Systematic Review and Standardisation Framework* (submitted).
 
 ## License
 
