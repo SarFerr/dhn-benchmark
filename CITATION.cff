@@ -18,8 +18,8 @@ authors:
     given-names: Francesco Demetrio
   - family-names: Lanzini
     given-names: Andrea
-version: v1.0.0
-date-released: 2026-11-03
+version: v1.1.0
+date-released: 2026-12-21
 doi: 10.5281/zenodo.23922473
 repository-code: "https://github.com/SarFerr/dhn-benchmark"
 license: GPL-3.0-only

@@ -6,7 +6,7 @@
 
 This repository is the companion code and data of the paper
 
-> *Synthetic Benchmark Networks for District Heating Systems: A Systematic Review and Standardisation Framework* (in preparation).
+> *Synthetic Benchmark Networks for District Heating Systems: A Systematic Review and Standardisation Framework* (submitted).
 
 Electric power systems have long relied on shared test cases (IEEE test feeders, CIGRE, ACTIVSg, SimBench, etc.) to validate and compare simulation tools on common ground. District heating research offers only limited first attempts at standardised, open benchmark networks for validating and comparing thermo-hydraulic models: most studies use proprietary utility data or case-specific models that cannot be reproduced or compared. The paper reviews the open-source tools for thermo-hydraulic simulation of district heating networks (DHNs) and proposes a benchmark framework, designed by analogy with the power-system benchmarks.
 
@@ -232,7 +232,7 @@ Every time series (`data/demand_profile.csv` and the archetype-specific profiles
 
 ### Results (`results/<CODE>_BASE_results.xlsx`)
 
-One sheet per variable, with time in rows (1008 steps; the 1-day pre-heating used to initialise the network is not included) and elements in columns. Sheet names follow `<element>_<variable>_<unit>`:
+One sheet per variable, with time in rows (864 steps: the 1-day pre-heating used to initialise the network and the first simulated day, used as warm-up, are not included, so the results cover the remaining six days) and elements in columns. Sheet names follow `<element>_<variable>_<unit>`:
 
 | Prefix / sheet | Content |
 |---|---|
